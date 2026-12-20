@@ -1,206 +1,352 @@
-import React from 'react'
+import React, { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@blinkdotnew/ui'
-import { Skeleton } from '../components/ui/Skeleton'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Cake, Star, Clock, MapPin, ChevronRight, ShoppingBag } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Phone } from 'lucide-react'
 import { useI18n } from '../contexts/I18nContext'
 import { database } from '../blink/db'
 import { coverImageForCategoryId } from '../lib/category-media'
 import { nameForLang } from '../lib/catalog-i18n'
 import { PLACEHOLDER_CAKE_IMAGE } from '../lib/placeholder-images'
 import { SafeImage } from '../components/ui/SafeImage'
+import { Skeleton } from '../components/ui/Skeleton'
+import { CakeCard } from '../components/catalog/CakeCard'
+import { OrderCakeModal } from '../components/orders/OrderCakeModal'
+import type { CakeItem } from '../types/catalog'
 
-const CATEGORY_ICONS: LucideIcon[] = [Cake, Star, Clock, ShoppingBag]
+const EASE = [0.22, 1, 0.36, 1] as const
 
-const HERO_IMG =
-  'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=1920'
-const ABOUT_IMG =
-  'https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?auto=format&fit=crop&q=80&w=800'
+const STEPS = [
+  { titleKey: 'process.s1.title', descKey: 'process.s1.desc' },
+  { titleKey: 'process.s2.title', descKey: 'process.s2.desc' },
+  { titleKey: 'process.s3.title', descKey: 'process.s3.desc' },
+]
+
+const COMMITMENTS = [
+  { titleKey: 'maison.c1.title', descKey: 'maison.c1.desc' },
+  { titleKey: 'maison.c2.title', descKey: 'maison.c2.desc' },
+  { titleKey: 'maison.c3.title', descKey: 'maison.c3.desc' },
+]
 
 export function HomePage() {
   const { t, language } = useI18n()
   const reduceMotion = useReducedMotion()
-  const heroMotion = reduceMotion
-    ? { initial: false as const, animate: { opacity: 1, y: 0 } }
-    : { initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 } }
+  const [orderCake, setOrderCake] = useState<CakeItem | null>(null)
 
-  const { data: categories, isLoading } = useQuery({
+  const {
+    data: categories,
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+  } = useQuery({
     queryKey: ['categories'],
     queryFn: () => database.categories.list(),
   })
 
-  return (
-    <div className="flex flex-col overflow-x-hidden">
-      <section className="relative flex min-h-[min(75vh,560px)] w-full flex-col justify-center overflow-hidden sm:min-h-[600px] lg:h-[80vh] lg:max-h-[920px]">
-        <div className="absolute inset-0 z-0">
-          <SafeImage
-            src={HERO_IMG}
-            alt=""
-            className="h-full w-full object-cover motion-reduce:scale-100 scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-br from-black/55 via-black/35 to-primary/25" />
-        </div>
+  const { data: cakes } = useQuery({
+    queryKey: ['cakes'],
+    queryFn: () => database.cakes.list(),
+  })
 
-        <div className="container relative z-10 mx-auto flex flex-1 flex-col justify-center px-4 py-16 sm:py-20">
-          <div className="max-w-2xl text-white">
-            <motion.h1
-              {...heroMotion}
-              transition={{ duration: reduceMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
-              className="font-heading mb-4 text-4xl font-semibold leading-[1.1] tracking-tight sm:mb-6 sm:text-5xl md:text-6xl lg:text-7xl"
-            >
-              {t('hero.title')}
-            </motion.h1>
-            <motion.p
-              {...heroMotion}
-              transition={{
-                duration: reduceMotion ? 0 : 0.55,
-                delay: reduceMotion ? 0 : 0.12,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="mb-6 max-w-xl text-base leading-relaxed text-white/92 sm:mb-8 sm:text-lg md:text-xl"
-            >
+  const featured = useMemo(
+    () => (cakes ? [...cakes].sort((a, b) => b.price - a.price).slice(0, 3) : []),
+    [cakes],
+  )
+
+  const categoryLabel = (id: string) => {
+    const match = categories?.find((category) => category.id === id)
+    return match ? nameForLang(match, language) : undefined
+  }
+
+  const reveal = (delay = 0) =>
+    reduceMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 18 },
+          whileInView: { opacity: 1, y: 0 },
+          viewport: { once: true, margin: '-80px' },
+          transition: { duration: 0.55, delay, ease: EASE },
+        }
+
+  return (
+    <div className="flex flex-col">
+      <section className="relative isolate flex min-h-[640px] items-center overflow-hidden bg-foreground text-background sm:min-h-[680px] lg:min-h-[720px]">
+        <img
+          src="/images/hero-cake.webp"
+          alt=""
+          width={1920}
+          height={1080}
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[70%_center]"
+        />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[hsl(20_40%_8%/0.42)] lg:hidden" />
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-[hsl(20_45%_7%/0.94)] via-[hsl(20_42%_8%/0.74)] to-[hsl(20_40%_8%/0.1)]"
+        />
+        <div
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 -z-10 h-44 bg-gradient-to-t from-[hsl(20_40%_7%/0.9)] to-transparent"
+        />
+
+        <div className="shell relative w-full pb-32 pt-20 lg:pb-36 lg:pt-24">
+          <motion.div
+            className="max-w-2xl"
+            initial={reduceMotion ? false : { opacity: 0, y: 22 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.7, ease: EASE }}
+          >
+            <p className="eyebrow eyebrow-on-dark">{t('hero.eyebrow')}</p>
+            <h1 className="mt-6 font-heading text-[clamp(2.75rem,7vw,5.25rem)] font-semibold leading-[0.98] tracking-[-0.04em] text-background">
+              {t('hero.titleLine')}
+              <br />
+              <span className="italic font-normal text-accent">{t('hero.titleAccent')}</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-background/80 sm:text-lg sm:leading-relaxed">
               {t('hero.subtitle')}
-            </motion.p>
+            </p>
             <motion.div
-              {...heroMotion}
-              transition={{
-                duration: reduceMotion ? 0 : 0.55,
-                delay: reduceMotion ? 0 : 0.22,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="flex flex-col gap-3 sm:flex-row sm:gap-4"
+              className="mt-9 flex flex-wrap items-center gap-3 sm:gap-4"
+              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.6, delay: reduceMotion ? 0 : 0.15, ease: EASE }}
             >
               <Button
-                size="lg"
                 asChild
-                className="cursor-pointer bg-accent text-accent-foreground shadow-lg transition-all duration-normal ease-smooth hover:bg-accent/92 hover:shadow-xl"
+                size="lg"
+                className="h-12 rounded-sm bg-background px-6 text-sm font-semibold text-foreground shadow-none transition-colors hover:bg-background/90"
               >
-                <Link to="/cakes" className="cursor-pointer">
+                <Link to="/cakes">
                   {t('hero.cta')}
-                  <ChevronRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
                 </Link>
               </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="cursor-pointer border-white/80 bg-white/5 text-white backdrop-blur-sm transition-colors duration-normal hover:bg-white/15"
+              <a
+                href="tel:+25769000000"
+                className="inline-flex h-12 items-center gap-2 rounded-sm border border-background/35 px-5 text-sm font-semibold text-background transition-colors hover:border-background/70 hover:bg-background/10"
               >
-                <MapPin className="mr-2 h-4 w-4" />
-                {t('hero.location')}
-              </Button>
+                <Phone className="h-4 w-4" aria-hidden />
+                {t('hero.ctaSecondary')}
+              </a>
             </motion.div>
+          </motion.div>
+        </div>
+
+        <div className="absolute inset-x-0 bottom-0 hidden border-t border-background/15 bg-[hsl(20_40%_7%/0.5)] backdrop-blur-sm md:block">
+          <div className="shell flex items-center justify-between gap-6 py-4 text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-background/80">
+            <span>{t('hero.fact1')}</span>
+            <span aria-hidden className="h-1 w-1 rounded-full bg-accent" />
+            <span>{t('hero.fact2')}</span>
+            <span aria-hidden className="h-1 w-1 rounded-full bg-accent" />
+            <span>{t('hero.fact3')}</span>
           </div>
         </div>
       </section>
 
-      <section className="bg-secondary/40 py-16 sm:py-24">
-        <div className="container mx-auto px-4">
-          <div className="mb-12 text-center sm:mb-16">
-            <h2 className="font-heading mb-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl md:text-5xl">
-              {t('categories.title')}
+      <section id="univers" className="shell py-20 sm:py-28">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <p className="eyebrow">{t('univers.eyebrow')}</p>
+            <h2 className="display-title mt-4 text-3xl sm:text-4xl lg:text-[2.75rem]">
+              {t('univers.title')}
             </h2>
-            <div className="mx-auto h-1 w-24 rounded-full bg-gradient-to-r from-primary via-accent to-primary/60" />
           </div>
+          <Link
+            to="/cakes"
+            className="group inline-flex w-fit items-center gap-2 text-sm font-semibold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+          >
+            {t('univers.all')}
+            <ArrowRight className="h-4 w-4 transition-transform duration-normal group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        </div>
 
-          {isLoading ? (
-            <div className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-4">
-              {Array(4)
-                .fill(0)
-                .map((_, i) => (
-                  <Skeleton key={i} className="h-72 rounded-2xl sm:h-80" />
-                ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-4">
-              {(categories ?? []).map((category, i) => {
-                const Icon = CATEGORY_ICONS[i % CATEGORY_ICONS.length]
-                const label = nameForLang(category, language)
-                return (
-                  <motion.div
-                    key={category.id}
-                    initial={reduceMotion ? undefined : { opacity: 0, y: 16 }}
-                    whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : i * 0.08 }}
-                    className="group relative h-72 overflow-hidden rounded-2xl shadow-card ring-1 ring-black/[0.04] transition-shadow duration-normal hover:shadow-lg sm:h-80"
-                  >
-                    <SafeImage
-                      src={coverImageForCategoryId(category.id)}
-                      fallbackSrc={PLACEHOLDER_CAKE_IMAGE}
-                      alt={label}
-                      className={`h-full w-full object-cover ${reduceMotion ? '' : 'transition-transform duration-slow ease-smooth group-hover:scale-105'}`}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                    <div className="absolute bottom-0 left-0 p-4 text-white sm:p-6">
-                      <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-primary/20 backdrop-blur-md">
-                        <Icon className="h-6 w-6" />
-                      </div>
-                      <h3 className="font-heading text-xl font-semibold sm:text-2xl">{label}</h3>
+        {categoriesError ? (
+          <p className="mt-10 text-sm text-muted-foreground">{t('featured.empty')}</p>
+        ) : (
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+            {categoriesLoading
+              ? Array(4)
+                  .fill(0)
+                  .map((_, index) => <Skeleton key={index} className="aspect-[4/5] w-full rounded-sm" />)
+              : (categories ?? []).map((category, index) => {
+                  const label = nameForLang(category, language)
+                  const count = cakes?.filter((cake) => cake.categoryId === category.id).length
+                  return (
+                    <motion.div key={category.id} {...reveal(index * 0.06)}>
                       <Link
                         to="/cakes"
                         search={{ category: category.id }}
-                        className="mt-2 inline-flex cursor-pointer items-center text-sm font-medium text-white/95 underline-offset-4 transition-colors duration-normal hover:text-accent hover:underline"
+                        className="group relative block overflow-hidden rounded-sm bg-muted"
                       >
-                        {t('categories.seeMore')} <ChevronRight className="ml-1 h-3 w-3" />
+                        <div className="aspect-[4/5] overflow-hidden">
+                          <SafeImage
+                            src={coverImageForCategoryId(category.id)}
+                            fallbackSrc={PLACEHOLDER_CAKE_IMAGE}
+                            alt={label}
+                            className="h-full w-full object-cover transition-transform duration-700 ease-smooth group-hover:scale-[1.05] motion-reduce:transition-none"
+                          />
+                        </div>
+                        <div
+                          aria-hidden
+                          className="absolute inset-0 bg-gradient-to-t from-[hsl(20_40%_6%/0.88)] via-[hsl(20_40%_6%/0.18)] to-transparent"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-background">
+                          <div>
+                            <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-background/70">
+                              {String(index + 1).padStart(2, '0')}
+                              {typeof count === 'number'
+                                ? ` — ${
+                                    count === 1
+                                      ? t('univers.countOne')
+                                      : t('univers.countMany').replace('{n}', String(count))
+                                  }`
+                                : ''}
+                            </span>
+                            <h3 className="mt-1.5 font-heading text-2xl font-medium tracking-[-0.02em]">{label}</h3>
+                          </div>
+                          <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-background/40 transition-colors group-hover:border-background group-hover:bg-background group-hover:text-foreground">
+                            <ArrowUpRight className="h-4 w-4" aria-hidden />
+                          </span>
+                        </div>
                       </Link>
-                    </div>
-                  </motion.div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+                    </motion.div>
+                  )
+                })}
+          </div>
+        )}
       </section>
 
-      <section className="py-16 sm:py-24">
-        <div className="container mx-auto px-4">
-          <div className="grid items-center gap-10 md:grid-cols-2 md:gap-16">
-            <div className="relative mx-auto w-full max-w-lg md:max-w-none">
-              <SafeImage
-                src={ABOUT_IMG}
-                alt=""
-                className="w-full rounded-3xl shadow-soft ring-1 ring-border/60"
-              />
-              <div className="mt-4 flex justify-center sm:absolute sm:bottom-4 sm:right-4 sm:mt-0 md:-bottom-4 md:-right-4 lg:-bottom-6 lg:-right-6">
-                <div className="flex h-28 w-28 flex-col justify-center rounded-full bg-primary p-4 text-center text-primary-foreground shadow-card sm:h-32 sm:w-32">
-                  <span className="font-heading text-3xl font-semibold">100%</span>
-                  <span className="text-[10px] font-medium uppercase tracking-wider opacity-90">{t('about.artisan')}</span>
-                </div>
-              </div>
+      <section className="border-y border-border/70 bg-secondary/40 py-20 sm:py-28">
+        <div className="shell">
+          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <p className="eyebrow">{t('featured.eyebrow')}</p>
+              <h2 className="display-title mt-4 text-3xl sm:text-4xl lg:text-[2.75rem]">
+                {t('featured.title')}
+              </h2>
+              <p className="body-copy mt-4 max-w-xl">{t('featured.desc')}</p>
             </div>
-            <div className="space-y-6">
-              <h2 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">{t('about.title')}</h2>
-              <p className="font-serif text-lg italic leading-relaxed text-muted-foreground sm:text-xl">
-                &quot;{t('about.quote')}&quot;
-              </p>
-              <div className="space-y-4">
-                <div className="flex items-center gap-4">
-                  <div className="h-2 w-2 shrink-0 rounded-full bg-primary" />
-                  <span className="font-medium text-foreground">{t('about.bullet1')}</span>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="h-2 w-2 shrink-0 rounded-full bg-primary" />
-                  <span className="font-medium text-foreground">{t('about.bullet2')}</span>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="h-2 w-2 shrink-0 rounded-full bg-primary" />
-                  <span className="font-medium text-foreground">{t('about.bullet3')}</span>
-                </div>
-              </div>
-              <Button
-                size="lg"
-                variant="outline"
-                className="mt-4 w-full cursor-pointer border-primary/25 transition-colors duration-normal hover:border-primary/40 hover:bg-secondary/50 sm:w-auto"
-              >
-                {t('about.cta')}
-              </Button>
-            </div>
+            <Link
+              to="/cakes"
+              className="group inline-flex w-fit items-center gap-2 text-sm font-semibold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+            >
+              {t('featured.viewAll')}
+              <ArrowRight className="h-4 w-4 transition-transform duration-normal group-hover:translate-x-0.5" aria-hidden />
+            </Link>
+          </div>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {featured.length > 0
+              ? featured.map((cake, index) => (
+                  <motion.div key={cake.id} {...reveal(index * 0.07)}>
+                    <CakeCard
+                      cake={cake}
+                      categoryLabel={categoryLabel(cake.categoryId)}
+                      onOrder={setOrderCake}
+                    />
+                  </motion.div>
+                ))
+              : Array(3)
+                  .fill(0)
+                  .map((_, index) => (
+                    <div key={index} className="overflow-hidden rounded-sm border border-border/80 bg-card">
+                      <Skeleton className="aspect-[4/3] w-full rounded-none" />
+                      <div className="space-y-3 p-6">
+                        <Skeleton className="h-6 w-2/3" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                      </div>
+                    </div>
+                  ))}
           </div>
         </div>
       </section>
+
+      <section id="maison" className="shell py-20 sm:py-28">
+        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
+          <div>
+            <div className="overflow-hidden rounded-sm bg-muted">
+              <SafeImage
+                src="/images/atelier.webp"
+                fallbackSrc={PLACEHOLDER_CAKE_IMAGE}
+                alt="Mains de pâtissier décorant un gâteau à la poche à douille dans l’atelier DzB Cake"
+                className="aspect-[4/5] w-full object-cover"
+              />
+            </div>
+            <p className="mt-3 text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              L’atelier — Kamenge, Bujumbura
+            </p>
+          </div>
+
+          <div className="max-w-xl">
+            <p className="eyebrow">{t('maison.eyebrow')}</p>
+            <h2 className="display-title mt-4 text-3xl sm:text-4xl lg:text-[2.75rem]">{t('maison.title')}</h2>
+            <p className="mt-5 text-base leading-relaxed text-foreground/80 sm:text-lg">{t('maison.lead')}</p>
+
+            <dl className="mt-9">
+              {COMMITMENTS.map((item) => (
+                <div key={item.titleKey} className="grid gap-1.5 border-t border-border py-5 sm:grid-cols-[11rem_1fr] sm:gap-6">
+                  <dt className="text-sm font-semibold text-foreground">{t(item.titleKey)}</dt>
+                  <dd className="text-sm leading-relaxed text-muted-foreground">{t(item.descKey)}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <Button asChild size="lg" variant="outline" className="mt-8 h-12 rounded-sm px-6 font-semibold">
+              <Link to="/cakes">
+                {t('maison.cta')}
+                <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-border/70 bg-secondary/40 py-20 sm:py-28">
+        <div className="shell">
+          <div className="max-w-3xl">
+            <p className="eyebrow">{t('process.eyebrow')}</p>
+            <h2 className="display-title mt-4 text-3xl sm:text-4xl lg:text-[2.75rem]">{t('process.title')}</h2>
+          </div>
+
+          <ol className="mt-12 grid gap-px overflow-hidden rounded-sm border border-border bg-border md:grid-cols-3">
+            {STEPS.map((step, index) => (
+              <li key={step.titleKey} className="bg-background p-7 sm:p-8">
+                <span className="font-heading text-4xl font-medium leading-none text-primary">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <h3 className="mt-6 font-heading text-xl font-semibold tracking-[-0.02em]">{t(step.titleKey)}</h3>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t(step.descKey)}</p>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-10 flex flex-col gap-5 sm:flex-row sm:items-center">
+            <Button asChild size="lg" className="h-12 w-fit rounded-sm px-6 font-semibold">
+              <Link to="/cakes">
+                {t('process.cta')}
+                <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+              </Link>
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              {t('contact.desc')}{' '}
+              <a
+                href="tel:+25769000000"
+                className="font-semibold text-foreground underline decoration-primary/50 underline-offset-4 transition-colors hover:decoration-primary"
+              >
+                +257 69 00 00 00
+              </a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <OrderCakeModal
+        cake={orderCake}
+        cakeDisplayName={orderCake ? nameForLang(orderCake, language) : ''}
+        onClose={() => setOrderCake(null)}
+      />
     </div>
   )
 }

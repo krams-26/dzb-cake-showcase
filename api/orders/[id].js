@@ -1,31 +1,35 @@
-import { applyCors, handleOptions } from '../lib/cors.js'
+import { withApi } from '../lib/handler.js'
 import { isStaff } from '../lib/auth-cookie.js'
 import { readJsonBody } from '../lib/read-json-body.js'
+import { orderStatusSchema, uuidSchema, validationError } from '../lib/validate.js'
 
-export default async function handler(req, res) {
-  if (handleOptions(req, res)) return
-  applyCors(req, res)
+export default withApi(
+  async (req, res) => {
+    if (!isStaff(req)) return res.status(401).json({ error: 'Authentification requise' })
 
-  if (req.method !== 'PATCH') {
-    res.setHeader('Allow', 'PATCH, OPTIONS')
-    return res.status(405).json({ error: 'Method not allowed' })
-  }
-  if (!isStaff(req)) return res.status(401).json({ error: 'Unauthorized' })
+    const id = req.query?.id
+    if (!uuidSchema.safeParse(id).success) {
+      return res.status(400).json({ error: 'Identifiant invalide' })
+    }
 
-  let body = {}
-  try {
-    body = await readJsonBody(req)
-  } catch {
-    return res.status(400).json({ error: 'JSON invalide' })
-  }
+    let body
+    try {
+      body = await readJsonBody(req)
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message || 'Requête invalide' })
+    }
+    const parsed = orderStatusSchema.safeParse(body)
+    if (!parsed.success) return validationError(res, parsed.error)
 
-  return res.json({
-    id: req.query.id,
-    customerName: 'Demo',
-    customerPhone: '+257',
-    total: 0,
-    status: body.status || 'pending',
-    createdAt: new Date().toISOString(),
-    items: '[]',
-  })
-}
+    return res.json({
+      id,
+      customerName: '',
+      customerPhone: '',
+      total: 0,
+      status: parsed.data.status,
+      createdAt: new Date().toISOString(),
+      items: '[]',
+    })
+  },
+  { methods: ['PATCH'] },
+)

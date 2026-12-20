@@ -1,10 +1,14 @@
 /**
- * Données métier : MySQL base `dzb_cake` via l’API Node (`npm run server`).
- * Schéma : `database/migrations/` + `npm run db:migrate`.
+ * Notes sécurité (documentation interne, aucune donnée sensible).
  *
- * Auth personnel : session Express (`express-session`), cookie httpOnly.
- * Routes sensibles (CRUD gâteaux, commandes, inventaire) exigent une session staff valide.
- * En production : `SESSION_SECRET` fort, HTTPS (`secure: true` sur le cookie), `FRONTEND_ORIGIN`
- * aligné sur l’URL du site, et ne pas exposer l’API sans reverse proxy / pare-feu adapté.
+ * - API Serverless (Vercel) : `api/lib/handler.js` applique en-têtes de sécurité,
+ *   CORS allowlist et contrôle d’origine ; `api/lib/validate.js` valide les entrées.
+ * - Session équipe : cookie HttpOnly signé HMAC (`SESSION_SECRET` ≥ 32 caractères),
+ *   vérifié à chaque requête (`api/lib/auth-cookie.js`). Sans `STAFF_EMAIL` +
+ *   `STAFF_PASSWORD_HASH`, le login échoue en mode fermé (503).
+ * - API Express : `helmet`, sessions `express-session` régénérées à la connexion,
+ *   bcrypt, rate limiting, prix recalculés côté serveur (`server/`).
+ * - Front : CSP stricte (`vercel.json`, `vite.config.ts`), images same-origin,
+ *   aucune donnée sensible dans le bundle ; `import.meta.env` n’expose que `VITE_*`.
  */
 export {}

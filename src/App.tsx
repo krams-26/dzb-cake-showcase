@@ -5,9 +5,12 @@ import {
   createRootRouteWithContext,
   RouterProvider,
   Outlet,
+  Link,
   redirect,
   useRouterState,
+  ScrollRestoration,
 } from '@tanstack/react-router'
+import { Button } from '@blinkdotnew/ui'
 import { Navbar } from './components/layout/Navbar'
 import { Footer } from './components/layout/Footer'
 import { Shell } from './Shell'
@@ -29,7 +32,7 @@ function RouteFallback() {
   const { t } = useI18n()
   return (
     <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 px-4">
-      <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      <div className="h-9 w-9 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       <p className="text-sm text-muted-foreground">{t('loading.app')}</p>
     </div>
   )
@@ -51,17 +54,37 @@ export interface AppRouterContext {
   }
 }
 
+function NotFoundPage() {
+  const { t } = useI18n()
+  return (
+    <div className="shell flex min-h-[60vh] flex-col items-center justify-center py-24 text-center">
+      <p className="eyebrow">404</p>
+      <h1 className="display-title mt-4 text-4xl sm:text-5xl">{t('notFound.title')}</h1>
+      <p className="body-copy mt-4 max-w-md">{t('notFound.desc')}</p>
+      <Button asChild className="mt-8">
+        <Link to="/">{t('notFound.cta')}</Link>
+      </Button>
+    </div>
+  )
+}
+
 function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const isDashboard = pathname.startsWith('/dashboard')
   const isLogin = pathname.startsWith('/login')
 
   if (isDashboard || isLogin) {
-    return <Outlet />
+    return (
+      <>
+        <ScrollRestoration />
+        <Outlet />
+      </>
+    )
   }
 
   return (
     <div className="flex min-h-screen flex-col">
+      <ScrollRestoration />
       <Navbar />
       <main className="flex-1">
         <Outlet />
@@ -83,6 +106,7 @@ function DashboardRoute() {
 
 const rootRoute = createRootRouteWithContext<AppRouterContext>()({
   component: RootLayout,
+  notFoundComponent: NotFoundPage,
 })
 
 const indexRoute = createRoute({
@@ -92,7 +116,7 @@ const indexRoute = createRoute({
 })
 
 const cakesSearchSchema = z.object({
-  category: z.string().optional(),
+  category: z.string().max(64).optional().catch(undefined),
 })
 
 const cakesRoute = createRoute({
@@ -109,7 +133,7 @@ const cakeDetailRoute = createRoute({
 })
 
 const orderConfirmedSearchSchema = z.object({
-  id: z.string().optional(),
+  id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/).optional().catch(undefined),
 })
 
 const orderConfirmedRoute = createRoute({
@@ -172,7 +196,7 @@ export default function App() {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-primary" />
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           <p className="text-sm font-medium text-muted-foreground">{t('loading.app')}</p>
         </div>
       </div>

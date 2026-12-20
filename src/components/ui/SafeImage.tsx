@@ -11,22 +11,21 @@ type SafeImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {
 }
 
 /**
- * Affiche une image ; en cas d’erreur de chargement, bascule vers des URLs de repli.
+ * Affiche une image ; en cas d’erreur de chargement, bascule vers des URLs de repli locales.
  */
 function uniqueUrls(...urls: (string | undefined)[]): string[] {
   const out: string[] = []
-  for (const u of urls) {
-    const s = u?.trim()
-    if (s && !out.includes(s)) out.push(s)
+  for (const url of urls) {
+    const clean = url?.trim()
+    if (clean && !out.includes(clean)) out.push(clean)
   }
   return out
 }
 
 export function SafeImage({ src, fallbackSrc, onError, alt, referrerPolicy, ...rest }: SafeImageProps) {
   const [step, setStep] = useState(0)
-  const primary = normalizeRemoteImageUrl(src)
   const chain = uniqueUrls(
-    primary,
+    normalizeRemoteImageUrl(src),
     fallbackSrc ? normalizeRemoteImageUrl(fallbackSrc) : undefined,
     PLACEHOLDER_CAKE_IMAGE,
     FALLBACK_CAKE_IMAGE,
@@ -43,9 +42,9 @@ export function SafeImage({ src, fallbackSrc, onError, alt, referrerPolicy, ...r
       referrerPolicy={referrerPolicy ?? 'no-referrer'}
       loading={rest.loading ?? 'lazy'}
       decoding={rest.decoding ?? 'async'}
-      onError={(e) => {
-        if (step < chain.length - 1) setStep((s) => s + 1)
-        onError?.(e)
+      onError={(event) => {
+        if (step < chain.length - 1) setStep((value) => value + 1)
+        onError?.(event)
       }}
     />
   )

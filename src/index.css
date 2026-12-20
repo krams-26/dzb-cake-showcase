@@ -1,5 +1,7 @@
-/* DzB Cake — typos (Cormorant + Outfit). UI/UX Pro Max–inspired soft UI. */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Outfit:wght@300;400;500;600;700&display=swap');
+/* DzB Cake — identité : Fraunces (display) + Manrope (texte), polices auto-hébergées. */
+@import url('@fontsource-variable/fraunces');
+@import url('@fontsource-variable/fraunces/wght-italic.css');
+@import url('@fontsource-variable/manrope');
 
 /* Blink UI : variables de composants (thème linear chargé sur <html>) */
 @import url('@blinkdotnew/ui/styles');
@@ -15,14 +17,31 @@
 
   html {
     overflow-x: hidden;
+    scroll-behavior: smooth;
+    text-size-adjust: 100%;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
 
-    font-family: var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01' on, 'cv11' on;
     letter-spacing: var(--tracking-normal);
     overflow-x: hidden;
+    text-rendering: optimizelegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-optical-sizing: auto;
+  }
+
+  ::selection {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
   }
 
   :where(a, button, input, textarea, select, summary):focus-visible {
@@ -30,146 +49,174 @@
   }
 }
 
-/*
- * Tokens DzB — IMPORTANT : :root.theme-linear bat la feuille Blink (.theme-linear seul)
- * en cascade, sinon le design « revient » à Linear/Inter après build ou hot reload.
- */
+@layer components {
+  /* Gouttière commune à toutes les sections du site. */
+  .shell {
+    @apply mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12;
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-3 text-[0.6875rem] font-semibold uppercase tracking-[0.24em] text-primary;
+  }
+
+  .eyebrow::before {
+    content: '';
+
+    @apply block h-px w-8 bg-primary;
+  }
+
+  .eyebrow-on-dark {
+    @apply text-accent;
+  }
+
+  .eyebrow-on-dark::before {
+    @apply bg-accent;
+  }
+
+  .display-title {
+    @apply font-heading font-semibold tracking-[-0.025em] text-foreground;
+
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+
+  .body-copy {
+    @apply text-[0.9375rem] leading-relaxed text-muted-foreground sm:text-base;
+
+    text-wrap: pretty;
+  }
+
+  .hairline {
+    @apply h-px w-full bg-border;
+  }
+}
+
+/* Tokens DzB — :root.theme-linear bat la feuille Blink (.theme-linear seul) en cascade. */
 :root.theme-linear {
-  --background: 38 42% 97%;
-  --foreground: 24 30% 16%;
-  --card: 40 55% 99%;
-  --card-foreground: 24 30% 16%;
-  --popover: 40 55% 99%;
-  --popover-foreground: 24 30% 16%;
-  --primary: 350 42% 44%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 35 32% 93%;
-  --secondary-foreground: 24 28% 22%;
-  --muted: 35 22% 92%;
-  --muted-foreground: 24 12% 42%;
-  --accent: 32 88% 48%;
-  --accent-foreground: 24 40% 12%;
-  --destructive: 0 72% 48%;
+  --background: 36 33% 95%;
+  --foreground: 20 36% 10%;
+  --card: 38 40% 98%;
+  --card-foreground: 20 36% 10%;
+  --popover: 38 40% 98%;
+  --popover-foreground: 20 36% 10%;
+  --primary: 343 63% 29%;
+  --primary-foreground: 36 40% 97%;
+  --secondary: 34 25% 90%;
+  --secondary-foreground: 20 30% 15%;
+  --muted: 34 20% 89%;
+  --muted-foreground: 24 14% 37%;
+  --accent: 28 60% 45%;
+  --accent-foreground: 24 40% 8%;
+  --destructive: 0 68% 42%;
   --destructive-foreground: 0 0% 100%;
-  --border: 32 18% 88%;
-  --input: 32 18% 88%;
-  --ring: 350 42% 44%;
-
-  --chart-1: 350 45% 48%;
-  --chart-2: 32 88% 48%;
-  --chart-3: 152 28% 42%;
-  --chart-4: 28 55% 52%;
-  --chart-5: 24 35% 38%;
-
-  --sidebar: 38 35% 95%;
-  --sidebar-foreground: 24 25% 22%;
-  --sidebar-primary: 350 42% 44%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 35 30% 90%;
-  --sidebar-accent-foreground: 24 25% 22%;
-  --sidebar-border: 32 18% 88%;
-  --sidebar-ring: 350 42% 44%;
-
-  --font-sans: 'Outfit', system-ui, sans-serif;
-  --font-heading: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
-  --font-mono: ui-monospace, 'Cascadia Code', monospace;
-
-  --font-size-xs: 0.6875rem;
-  --font-size-sm: 0.8125rem;
+  --border: 30 18% 84%;
+  --input: 30 18% 78%;
+  --ring: 343 63% 29%;
+  --chart-1: 343 55% 36%;
+  --chart-2: 28 60% 45%;
+  --chart-3: 150 22% 36%;
+  --chart-4: 24 40% 50%;
+  --chart-5: 20 30% 26%;
+  --sidebar: 36 30% 94%;
+  --sidebar-foreground: 20 30% 16%;
+  --sidebar-primary: 343 63% 29%;
+  --sidebar-primary-foreground: 36 40% 97%;
+  --sidebar-accent: 34 25% 89%;
+  --sidebar-accent-foreground: 20 30% 16%;
+  --sidebar-border: 30 18% 84%;
+  --sidebar-ring: 343 63% 29%;
+  --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Fraunces Variable', 'Fraunces', georgia, 'Times New Roman', serif;
+  --font-serif: 'Fraunces Variable', 'Fraunces', georgia, serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Liberation Mono', monospace;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.375rem;
   --font-size-2xl: 1.75rem;
   --font-weight-heading: 600;
-  --line-height-heading: 1.2;
-  --letter-spacing-heading: -0.02em;
-
-  --radius: 0.75rem;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
+  --line-height-heading: 1.08;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.6;
+  --letter-spacing-heading: -0.025em;
+  --radius: 0.375rem;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 1rem;
   --radius-full: 9999px;
-
-  --shadow-2xs: 0 1px 2px hsl(24 30% 10% / 4%);
-  --shadow-xs: 0 2px 6px hsl(24 28% 12% / 5%);
-  --shadow-sm: 0 2px 8px -2px hsl(24 28% 12% / 7%), 0 1px 2px -1px hsl(24 28% 12% / 5%);
-  --shadow: 0 4px 14px -4px hsl(24 25% 12% / 9%), 0 2px 6px -2px hsl(24 25% 12% / 6%);
-  --shadow-md: 0 8px 24px -8px hsl(24 25% 12% / 11%), 0 4px 10px -4px hsl(24 25% 12% / 7%);
-  --shadow-lg: 0 12px 32px -10px hsl(24 22% 12% / 14%), 0 6px 14px -6px hsl(24 22% 12% / 8%);
-  --shadow-xl: 0 20px 50px -16px hsl(24 20% 10% / 16%);
-  --shadow-2xl: 0 24px 60px -20px hsl(24 20% 8% / 22%);
-  --shadow-card: 0 4px 24px -8px hsl(24 25% 15% / 9%), 0 2px 8px -4px hsl(24 25% 15% / 6%),
-    0 0 0 1px hsl(var(--border) / 0.5);
-
+  --shadow-2xs: 0 1px 2px hsl(24deg 30% 10% / 4%);
+  --shadow-xs: 0 1px 3px hsl(24deg 28% 12% / 6%);
+  --shadow-sm: 0 1px 2px hsl(24deg 28% 12% / 5%), 0 2px 6px -2px hsl(24deg 28% 12% / 6%);
+  --shadow: 0 2px 4px hsl(24deg 25% 12% / 5%), 0 8px 20px -10px hsl(24deg 25% 12% / 12%);
+  --shadow-md: 0 4px 10px -4px hsl(24deg 25% 12% / 8%), 0 16px 32px -16px hsl(24deg 25% 12% / 16%);
+  --shadow-lg: 0 10px 24px -10px hsl(24deg 22% 12% / 14%), 0 28px 56px -24px hsl(24deg 22% 12% / 20%);
+  --shadow-xl: 0 18px 48px -16px hsl(24deg 20% 10% / 20%);
+  --shadow-2xl: 0 24px 64px -20px hsl(24deg 20% 8% / 26%);
+  --shadow-card: 0 1px 2px hsl(24deg 30% 12% / 5%), 0 14px 34px -22px hsl(24deg 30% 12% / 28%);
   --duration-fast: 150ms;
   --duration-normal: 220ms;
-  --duration-slow: 300ms;
+  --duration-slow: 320ms;
   --easing-default: cubic-bezier(0.4, 0, 0.2, 1);
   --easing-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-
-  --tracking-normal: 0.01em;
+  --tracking-normal: 0.005em;
   --spacing: 0.25rem;
 }
 
-:root.dark.theme-linear,
 :root.theme-linear.dark {
-  --background: 24 22% 9%;
-  --foreground: 38 25% 94%;
-  --card: 24 20% 12%;
-  --card-foreground: 38 25% 94%;
-  --popover: 24 20% 12%;
-  --popover-foreground: 38 25% 94%;
-  --primary: 350 38% 58%;
-  --primary-foreground: 24 30% 10%;
-  --secondary: 24 16% 18%;
-  --secondary-foreground: 38 20% 90%;
-  --muted: 24 14% 20%;
-  --muted-foreground: 35 12% 65%;
-  --accent: 32 80% 52%;
-  --accent-foreground: 24 35% 10%;
-  --destructive: 0 55% 42%;
+  --background: 20 22% 8%;
+  --foreground: 36 24% 92%;
+  --card: 20 20% 11%;
+  --card-foreground: 36 24% 92%;
+  --popover: 20 20% 12%;
+  --popover-foreground: 36 24% 92%;
+  --primary: 343 52% 60%;
+  --primary-foreground: 20 30% 8%;
+  --secondary: 20 14% 17%;
+  --secondary-foreground: 36 20% 90%;
+  --muted: 20 12% 18%;
+  --muted-foreground: 30 12% 66%;
+  --accent: 28 64% 58%;
+  --accent-foreground: 20 30% 8%;
+  --destructive: 0 58% 50%;
   --destructive-foreground: 0 0% 98%;
-  --border: 24 14% 22%;
-  --input: 24 14% 22%;
-  --ring: 350 38% 58%;
-
-  --chart-1: 350 42% 60%;
-  --chart-2: 32 75% 55%;
-  --chart-3: 152 25% 48%;
-  --chart-4: 28 50% 55%;
-  --chart-5: 24 30% 50%;
-
-  --sidebar: 24 22% 11%;
-  --sidebar-foreground: 38 22% 90%;
-  --sidebar-primary: 350 38% 58%;
-  --sidebar-primary-foreground: 24 30% 10%;
-  --sidebar-accent: 24 16% 18%;
-  --sidebar-accent-foreground: 38 20% 88%;
-  --sidebar-border: 24 14% 22%;
-  --sidebar-ring: 350 38% 58%;
-
-  --shadow-card: 0 4px 28px -8px hsl(0 0% 0% / 35%), 0 0 0 1px hsl(var(--border) / 0.4);
+  --border: 20 12% 22%;
+  --input: 20 12% 26%;
+  --ring: 343 52% 60%;
+  --chart-1: 343 55% 62%;
+  --chart-2: 28 64% 58%;
+  --chart-3: 150 25% 50%;
+  --chart-4: 24 40% 55%;
+  --chart-5: 30 28% 58%;
+  --sidebar: 20 22% 10%;
+  --sidebar-foreground: 36 22% 90%;
+  --sidebar-primary: 343 52% 60%;
+  --sidebar-primary-foreground: 20 30% 8%;
+  --sidebar-accent: 20 14% 17%;
+  --sidebar-accent-foreground: 36 20% 88%;
+  --sidebar-border: 20 12% 22%;
+  --sidebar-ring: 343 52% 60%;
+  --shadow-card: 0 4px 28px -8px hsl(0deg 0% 0% / 40%), 0 0 0 1px hsl(var(--border) / 50%);
 }
 
 /* Autres thèmes Blink : même identité (évite retour visuel si theme change) */
 :root.theme-glass,
 :root.theme-minimal,
 :root.theme-midnight {
-  --font-sans: 'Outfit', system-ui, sans-serif;
-  --font-heading: 'Cormorant Garamond', Georgia, serif;
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Fraunces Variable', 'Fraunces', georgia, serif;
+  --font-serif: 'Fraunces Variable', 'Fraunces', georgia, serif;
 }
 
 .animate-fade-in {
-  animation: fade-in 0.3s ease-in-out;
+  animation: fade-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
 
   to {
@@ -179,6 +226,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .animate-fade-in {
     animation: none;
   }

@@ -1,59 +1,68 @@
-# Enhanced Vite React TypeScript Template
+# DzB Cake — vitrine pâtisserie artisanale (Bujumbura)
 
-This template includes built-in detection for missing CSS variables between your Tailwind config and CSS files.
+Site vitrine React + Vite avec catalogue, commande en ligne et espace équipe.
+Déployé sur Vercel (front statique + Serverless Functions `/api/*`), avec une
+variante auto-hébergée Express + MySQL dans `server/`.
 
-## Features
-
-- **CSS Variable Detection**: Automatically detects if CSS variables referenced in `tailwind.config.cjs` are defined in `src/index.css`
-- **Enhanced Linting**: Includes ESLint, Stylelint, and custom CSS variable validation
-- **Shadcn/ui**: Pre-configured with all Shadcn components
-- **Modern Stack**: Vite + React + TypeScript + Tailwind CSS
-
-## Available Scripts
+## Démarrage local
 
 ```bash
-# Run all linting (includes CSS variable check)
+npm install
+npm run dev        # http://localhost:3000 — le dossier /api est émulé localement
+```
+
+`npm run dev` exécute les **vrais fichiers** de `api/` dans un middleware Vite :
+aucune base de données n’est nécessaire pour parcourir le catalogue ou tester la
+commande. Pour travailler contre MySQL :
+
+```bash
+npm run server     # API Express (port API_PORT, 8787 par défaut)
+DZB_EXPRESS_API=1 npm run dev   # Vite proxifie /api vers l’API Express
+```
+
+Autres scripts : `npm run build`, `npm run lint`, `npm run test:e2e`,
+`npm run db:migrate`, `npm run db:seed`, `npm run auth:hash`.
+
+## Sécurité
+
+- **En-têtes de sécurité** : HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`,
+  `Referrer-Policy`, `Permissions-Policy`, COOP/CORP et CSP stricte définis dans
+  `vercel.json` (et `netlify.toml`). En prévisualisation locale, les mêmes en-têtes
+  sont émis par `vite.config.ts`.
+- **CSP** : `script-src 'self'` + hash SHA-256 du bloc JSON-LD de `index.html`.
+  Polices auto-hébergées (`@fontsource-variable`), images servies localement —
+  aucun domaine tiers requis pour l’affichage.
+- **Authentification équipe** : aucune session de démonstration. Le login serverless
+  vérifie `STAFF_EMAIL` + `STAFF_PASSWORD_HASH` (bcrypt) et émet un cookie
+  `HttpOnly` signé HMAC-SHA256 (`SESSION_SECRET`, 32 caractères minimum). Sans
+  configuration complète, l’accès échoue en mode fermé (503). L’API Express
+  utilise `express-session` avec régénération de session et bcrypt.
+- **CORS** : même origine par défaut ; toute autre origine doit figurer dans
+  `ALLOWED_ORIGINS`. Les requêtes d’écriture cross-origin sont refusées (403).
+- **Validation** : schémas Zod partagés (`api/lib/validate.js`) sur toutes les
+  entrées, corps JSON limité à 16 Ko, rejet des champs inconnus. Le total des
+  commandes est toujours recalculé côté serveur à partir du catalogue.
+- **Limitation de débit** sur le login et la création de commande, erreurs
+  génériques côté client (aucun détail interne exposé), `helmet` sur l’API Express.
+
+Variables à définir dans Vercel pour activer l’espace équipe :
+
+```bash
+STAFF_PASSWORD='un-mot-de-passe-solide' npm run auth:hash
+# → copier STAFF_PASSWORD_HASH et SESSION_SECRET dans Vercel, avec STAFF_EMAIL
+```
+
+## Structure
+
+- `src/` — application React (pages, composants, design tokens dans `src/index.css`)
+- `api/` — Serverless Functions (catalogue public, commandes, auth, inventaire)
+- `server/` — API Express + MySQL pour auto-hébergement
+- `database/` — migrations et seeds SQL
+- `public/images/` — visuels de marque optimisés (WebP)
+
+## Tests
+
+```bash
 npm run lint
-
-# Check only CSS variables
-npm run check:css-vars
-
-# Individual linting
-npm run lint:js    # ESLint
-npm run lint:css   # Stylelint
+npm run test:e2e   # Playwright (définir E2E_STAFF_EMAIL / E2E_STAFF_PASSWORD pour le test de connexion)
 ```
-
-## CSS Variable Detection
-
-The template includes a custom script that:
-
-1. **Parses `tailwind.config.cjs`** to find all `var(--variable)` references
-2. **Parses `src/index.css`** to find all defined CSS variables (`--variable:`)
-3. **Cross-references** them to find missing definitions
-4. **Reports undefined variables** with clear error messages
-
-### Example Output
-
-When CSS variables are missing:
-```
-❌ Undefined CSS variables found in tailwind.config.cjs:
-   --sidebar-background
-   --sidebar-foreground
-   --sidebar-primary
-
-Add these variables to src/index.css
-```
-
-When all variables are defined:
-```
-✅ All CSS variables in tailwind.config.cjs are defined
-```
-
-## How It Works
-
-The detection happens during the `npm run lint` command, which will:
-- Exit with error code 1 if undefined variables are found
-- Show exactly which variables need to be added to your CSS file
-- Integrate seamlessly with your development workflow
-
-This prevents runtime CSS issues where Tailwind classes reference undefined CSS variables.

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const chromePath = process.env.PLAYWRIGHT_CHROMIUM_PATH
+
 export default defineConfig({
   testDir: 'e2e',
   timeout: 90_000,
@@ -13,7 +15,15 @@ export default defineConfig({
     trace: 'on-first-retry',
     navigationTimeout: 60_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: chromePath ? { executablePath: chromePath } : undefined,
+      },
+    },
+  ],
   webServer: {
     command: 'npm run dev:full',
     url: 'http://localhost:3000',

@@ -1,21 +1,21 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Badge } from '@blinkdotnew/ui'
-import { Skeleton } from '../components/ui/Skeleton'
-import { ArrowLeft, ShoppingCart } from 'lucide-react'
+import { Button } from '@blinkdotnew/ui'
+import { ArrowLeft, ShoppingBag } from 'lucide-react'
 import { database } from '../blink/db'
 import { useI18n } from '../contexts/I18nContext'
-import { nameForLang, descForLang } from '../lib/catalog-i18n'
+import { descForLang, nameForLang } from '../lib/catalog-i18n'
 import { OrderCakeModal } from '../components/orders/OrderCakeModal'
 import { SafeImage } from '../components/ui/SafeImage'
+import { Skeleton } from '../components/ui/Skeleton'
 import { PLACEHOLDER_CAKE_IMAGE } from '../lib/placeholder-images'
 import type { CakeItem } from '../types/catalog'
 
 export function CakeDetailPage() {
   const { cakeId } = useParams({ from: '/cakes/$cakeId' })
   const { t, language } = useI18n()
-  const [orderCake, setOrderCake] = React.useState<CakeItem | null>(null)
+  const [orderCake, setOrderCake] = useState<CakeItem | null>(null)
 
   const { data: cake, isLoading, isError } = useQuery({
     queryKey: ['cake', cakeId],
@@ -28,60 +28,101 @@ export function CakeDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto max-w-4xl overflow-x-hidden px-4 py-8 sm:py-12">
-        <Skeleton className="mb-6 h-10 w-48" />
-        <Skeleton className="aspect-video w-full rounded-2xl" />
-        <Skeleton className="mt-6 h-8 w-2/3" />
-        <Skeleton className="mt-4 h-24 w-full" />
+      <div className="shell max-w-6xl py-12 sm:py-16">
+        <Skeleton className="mb-8 h-5 w-40" />
+        <div className="grid gap-10 md:grid-cols-2 lg:gap-16">
+          <Skeleton className="aspect-[4/5] w-full rounded-sm" />
+          <div className="space-y-5">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-12 w-3/4" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-12 w-48" />
+          </div>
+        </div>
       </div>
     )
   }
 
   if (isError || !cake) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-16 text-center">
-        <h1 className="mb-4 text-2xl font-bold">{t('cake.notFound')}</h1>
-        <Button asChild variant="outline">
+      <div className="shell flex max-w-2xl flex-col items-center px-5 py-24 text-center sm:py-32">
+        <p className="eyebrow">DzB Cake</p>
+        <h1 className="display-title mt-4 text-3xl sm:text-4xl">{t('cake.notFound')}</h1>
+        <p className="body-copy mt-4 max-w-md">{t('cake.notFoundDesc')}</p>
+        <Button asChild variant="outline" className="mt-8 rounded-sm font-semibold">
           <Link to="/cakes">{t('cake.backToCatalog')}</Link>
         </Button>
       </div>
     )
   }
 
-  return (
-    <div className="container mx-auto max-w-4xl overflow-x-hidden px-4 py-8 sm:py-12">
-      <Button variant="ghost" className="mb-6 gap-2" asChild>
-        <Link to="/cakes">
-          <ArrowLeft className="h-4 w-4" />
-          {t('cake.backToCatalog')}
-        </Link>
-      </Button>
+  const name = nameForLang(cake, language)
 
-      <div className="grid gap-8 sm:gap-10 md:grid-cols-2 md:items-start">
-        <div className="relative overflow-hidden rounded-2xl shadow-card ring-1 ring-black/[0.04]">
+  return (
+    <div className="shell max-w-6xl py-10 sm:py-14">
+      <Link
+        to="/cakes"
+        className="inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        {t('cake.backToCatalog')}
+      </Link>
+
+      <div className="mt-8 grid gap-10 md:grid-cols-[1.05fr_1fr] md:items-start lg:gap-16">
+        <div className="overflow-hidden rounded-sm border border-border/70 bg-muted shadow-card">
           <SafeImage
             src={cake.imageUrl || PLACEHOLDER_CAKE_IMAGE}
             fallbackSrc={PLACEHOLDER_CAKE_IMAGE}
-            alt={nameForLang(cake, language)}
-            className="aspect-square w-full object-cover md:aspect-auto md:max-h-[480px]"
+            alt={name}
+            loading="eager"
+            className="aspect-[4/5] w-full object-cover md:aspect-[4/5]"
           />
         </div>
-        <div className="min-w-0">
-          <Badge className="mb-4 border-0 bg-secondary font-medium text-secondary-foreground">
-            {cake.price.toLocaleString()} BIF
-          </Badge>
-          <h1 className="font-heading mb-4 text-3xl font-semibold tracking-tight sm:text-4xl">
-            {nameForLang(cake, language)}
-          </h1>
-          <p className="mb-8 text-lg leading-relaxed text-muted-foreground">{descForLang(cake, language)}</p>
-          <Button
-            size="lg"
-            className="cursor-pointer gap-2 shadow-md transition-shadow duration-normal hover:shadow-lg"
-            onClick={() => setOrderCake(cake)}
-          >
-            <ShoppingCart className="h-5 w-5" />
-            {t('cakes.order')}
-          </Button>
+
+        <div className="min-w-0 md:pt-2">
+          <p className="eyebrow">{t('catalog.eyebrow')}</p>
+          <h1 className="display-title mt-4 text-4xl sm:text-5xl lg:text-[3.25rem]">{name}</h1>
+
+          <div className="mt-5 flex items-baseline gap-2">
+            <span className="font-heading text-3xl font-semibold tracking-tight text-primary">
+              {cake.price.toLocaleString('fr-FR')}
+            </span>
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">BIF</span>
+            <span className="ml-2 text-xs text-muted-foreground">· {t('cake.unitPrice')}</span>
+          </div>
+
+          <p className="mt-6 text-base leading-relaxed text-foreground/80 sm:text-lg">
+            {descForLang(cake, language)}
+          </p>
+
+          <dl className="mt-9 divide-y divide-border border-y border-border text-sm">
+            <div className="flex items-baseline justify-between gap-6 py-3.5">
+              <dt className="text-muted-foreground">{t('cake.meta.delivery')}</dt>
+              <dd className="text-right font-medium text-foreground">{t('cake.meta.deliveryValue')}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-6 py-3.5">
+              <dt className="text-muted-foreground">{t('cake.meta.lead')}</dt>
+              <dd className="text-right font-medium text-foreground">{t('cake.meta.leadValue')}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-6 py-3.5">
+              <dt className="text-muted-foreground">{t('cake.meta.confirm')}</dt>
+              <dd className="text-right font-medium text-foreground">{t('cake.meta.confirmValue')}</dd>
+            </div>
+          </dl>
+
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button
+              size="lg"
+              className="h-12 rounded-sm px-6 font-semibold"
+              onClick={() => setOrderCake(cake)}
+            >
+              <ShoppingBag className="mr-2 h-5 w-5" aria-hidden />
+              {t('cake.orderCta')}
+            </Button>
+            <Button asChild size="lg" variant="outline" className="h-12 rounded-sm px-6 font-semibold">
+              <Link to="/cakes">{t('cake.backToCatalog')}</Link>
+            </Button>
+          </div>
         </div>
       </div>
 

@@ -1,38 +1,42 @@
 import { CAKES } from '../lib/static-catalog.js'
-import { applyCors, handleOptions } from '../lib/cors.js'
+import { withApi } from '../lib/handler.js'
 import { isStaff } from '../lib/auth-cookie.js'
 import { readJsonBody } from '../lib/read-json-body.js'
+import { cakeInputSchema, validationError } from '../lib/validate.js'
 
-export default async function handler(req, res) {
-  if (handleOptions(req, res)) return
-  applyCors(req, res)
+function findCake(id) {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null
+  return CAKES.find((cake) => cake.id === id) || null
+}
 
-  const id = req.query.id
-  const cake = CAKES.find((c) => c.id === id)
+export default withApi(
+  async (req, res) => {
+    const cake = findCake(req.query?.id)
 
-  if (req.method === 'GET') {
-    if (!cake) return res.status(404).json({ error: 'Not found' })
-    return res.json(cake)
-  }
+    if (req.method === 'GET') {
+      if (!cake) return res.status(404).json({ error: 'Gâteau introuvable' })
+      return res.json(cake)
+    }
 
-  if (req.method === 'PATCH') {
-    if (!isStaff(req)) return res.status(401).json({ error: 'Unauthorized' })
-    if (!cake) return res.status(404).json({ error: 'Not found' })
-    let body = {}
+    if (!isStaff(req)) {
+      return res.status(401).json({ error: 'Authentification requise' })
+    }
+    if (!cake) return res.status(404).json({ error: 'Gâteau introuvable' })
+
+    if (req.method === 'DELETE') {
+      return res.status(204).end()
+    }
+
+    let body
     try {
       body = await readJsonBody(req)
-    } catch {
-      return res.status(400).json({ error: 'JSON invalide' })
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message || 'Requête invalide' })
     }
-    return res.json({ ...cake, ...body, id: cake.id })
-  }
+    const parsed = cakeInputSchema.safeParse(body)
+    if (!parsed.success) return validationError(res, parsed.error)
 
-  if (req.method === 'DELETE') {
-    if (!isStaff(req)) return res.status(401).json({ error: 'Unauthorized' })
-    if (!cake) return res.status(404).json({ error: 'Not found' })
-    return res.status(204).end()
-  }
-
-  res.setHeader('Allow', 'GET, PATCH, DELETE, OPTIONS')
-  return res.status(405).json({ error: 'Method not allowed' })
-}
+    return res.json({ ...cake, ...parsed.data, id: cake.id })
+  },
+  { methods: ['GET', 'PATCH', 'DELETE'] },
+)

@@ -38,7 +38,7 @@ export function Shell({ sidebar, appName = 'App', children }: ShellProps) {
         {/* Mobile header — hamburger + app name, only shown below md breakpoint */}
         <div className="md:hidden flex items-center gap-3 px-4 h-14 border-b border-border bg-background sticky top-0 z-30">
           <MobileSidebarTrigger />
-          <span className="font-semibold text-sm">{appName}</span>
+          <span className="font-heading text-base font-semibold tracking-[-0.02em]">{appName}</span>
         </div>
 
         {/* Page content */}
