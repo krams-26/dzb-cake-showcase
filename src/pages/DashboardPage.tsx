@@ -246,8 +246,6 @@ export function DashboardPage() {
             label={t('dashboard.revenue')}
             value={`${totalRevenue.toLocaleString()} BIF`}
             icon={<PieChart />}
-            trend={12.5}
-            trendLabel={t('dashboard.revenueTrend')}
           />
           <Stat label={t('dashboard.pendingOrders')} value={pendingOrders} icon={<ShoppingBag />} />
           <Stat label={t('dashboard.cakeCount')} value={cakes?.length || 0} icon={<Cake />} />

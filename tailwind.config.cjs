@@ -31,6 +31,14 @@ module.exports = {
         soft: '0 4px 24px -8px hsl(24 25% 15% / 9%), 0 2px 8px -4px hsl(24 25% 15% / 6%)',
       },
 
+      maxWidth: {
+        shell: '1280px',
+      },
+
+      letterSpacing: {
+        tightest: '-0.035em',
+      },
+
       // ── Font families — resolve to per-theme CSS vars ─────────────────────
       fontFamily: {
         sans:    'var(--font-sans)',
@@ -41,7 +49,7 @@ module.exports = {
 
       // ── Font sizes ─────────────────────────────────────────────────────────
       fontSize: {
-        xs:   ['var(--font-size-xs)',   { lineHeight: 'var(--line-height-tight)' }],
+        xs:   ['var(--font-size-xs)',   { lineHeight: '1.4' }],
         sm:   ['var(--font-size-sm)',   { lineHeight: 'var(--line-height-normal)' }],
         base: ['var(--font-size-base)', { lineHeight: 'var(--line-height-normal)' }],
         lg:   ['var(--font-size-lg)',   { lineHeight: 'var(--line-height-relaxed)' }],

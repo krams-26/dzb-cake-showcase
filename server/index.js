@@ -4,40 +4,62 @@
  */
 import './load-env.js'
 import express from 'express'
-import cors from 'cors'
+import helmet from 'helmet'
 import { randomUUID } from 'node:crypto'
 import { query } from './db.js'
 import { rowCategory, rowCake, rowOrder, rowInventory } from './map.js'
 import { attachSession, registerAuthRoutes, requireStaff } from './auth.js'
+import { applyCors, isOriginAllowed } from '../api/lib/cors.js'
+import { checkRateLimit, getClientIp } from '../api/lib/rate-limit.js'
+import {
+  cakeInputSchema,
+  orderInputSchema,
+  orderStatusSchema,
+  uuidSchema,
+  validationError,
+} from '../api/lib/validate.js'
 
 const app = express()
 const PORT = Number(process.env.API_PORT || 8787)
 
+app.disable('x-powered-by')
 app.use(
-  cors({
-    origin(origin, cb) {
-      const fixed = process.env.FRONTEND_ORIGIN
-      if (!origin) return cb(null, true)
-      if (fixed && origin === fixed) return cb(null, true)
-      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return cb(null, true)
-      cb(null, false)
-    },
-    credentials: true,
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'same-origin' },
   }),
 )
+app.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, max-age=0')
+  if (!isOriginAllowed(req)) return res.status(403).json({ error: 'Origine non autorisée' })
+  applyCors(req, res)
+  next()
+})
 
 attachSession(app)
-app.use(express.json({ limit: '1mb' }))
+app.use(express.json({ limit: '32kb', strict: true }))
+
+/** Un navigateur ne doit jamais pouvoir modifier l’état depuis une autre origine. */
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next()
+  if (!isOriginAllowed(req)) return res.status(403).json({ error: 'Origine non autorisée' })
+  next()
+})
 
 registerAuthRoutes(app)
-console.log('[dzb] Routes auth : POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me')
+
+function parseId(value) {
+  const result = uuidSchema.safeParse(value)
+  return result.success ? result.data : null
+}
 
 app.get('/api/health', async (_req, res) => {
   try {
     await query('SELECT 1')
-    res.json({ ok: true, database: process.env.DATABASE_NAME || 'dzb_cake' })
-  } catch (e) {
-    res.status(500).json({ ok: false, error: String(e.message) })
+    res.json({ ok: true })
+  } catch (error) {
+    console.error('[health] database check failed:', error?.message || error)
+    res.status(503).json({ ok: false })
   }
 })
 
@@ -54,17 +76,21 @@ app.get('/api/cakes', async (_req, res) => {
 })
 
 app.get('/api/cakes/:id', async (req, res) => {
+  const id = parseId(req.params.id)
+  if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
   const rows = await query(
     'SELECT id, category_id, name_fr, name_en, name_kr, description_fr, description_en, description_kr, price, image_url FROM cakes WHERE id = ?',
-    [req.params.id],
+    [id],
   )
-  if (!rows.length) return res.status(404).json({ error: 'Not found' })
+  if (!rows.length) return res.status(404).json({ error: 'Gâteau introuvable' })
   res.json(rowCake(rows[0]))
 })
 
 app.post('/api/cakes', requireStaff, async (req, res) => {
-  const b = req.body
-  const id = b.id || randomUUID()
+  const parsed = cakeInputSchema.safeParse(req.body)
+  if (!parsed.success) return validationError(res, parsed.error)
+  const b = parsed.data
+  const id = randomUUID()
   await query(
     `INSERT INTO cakes (id, category_id, name_fr, name_en, name_kr, description_fr, description_en, description_kr, price, image_url)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -78,7 +104,7 @@ app.post('/api/cakes', requireStaff, async (req, res) => {
       b.descriptionEn,
       b.descriptionKr,
       b.price,
-      b.imageUrl,
+      b.imageUrl || null,
     ],
   )
   const rows = await query('SELECT * FROM cakes WHERE id = ?', [id])
@@ -86,7 +112,11 @@ app.post('/api/cakes', requireStaff, async (req, res) => {
 })
 
 app.patch('/api/cakes/:id', requireStaff, async (req, res) => {
-  const b = req.body
+  const id = parseId(req.params.id)
+  if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
+  const parsed = cakeInputSchema.safeParse(req.body)
+  if (!parsed.success) return validationError(res, parsed.error)
+  const b = parsed.data
   await query(
     `UPDATE cakes SET category_id = ?, name_fr = ?, name_en = ?, name_kr = ?, description_fr = ?, description_en = ?, description_kr = ?, price = ?, image_url = ? WHERE id = ?`,
     [
@@ -98,61 +128,84 @@ app.patch('/api/cakes/:id', requireStaff, async (req, res) => {
       b.descriptionEn,
       b.descriptionKr,
       b.price,
-      b.imageUrl,
-      req.params.id,
+      b.imageUrl || null,
+      id,
     ],
   )
-  const rows = await query('SELECT * FROM cakes WHERE id = ?', [req.params.id])
-  if (!rows.length) return res.status(404).json({ error: 'Not found' })
+  const rows = await query('SELECT * FROM cakes WHERE id = ?', [id])
+  if (!rows.length) return res.status(404).json({ error: 'Gâteau introuvable' })
   res.json(rowCake(rows[0]))
 })
 
 app.delete('/api/cakes/:id', requireStaff, async (req, res) => {
-  await query('DELETE FROM cakes WHERE id = ?', [req.params.id])
+  const id = parseId(req.params.id)
+  if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
+  await query('DELETE FROM cakes WHERE id = ?', [id])
   res.status(204).end()
 })
 
-app.get('/api/orders', requireStaff, async (req, res) => {
-  let sql =
-    'SELECT id, customer_name, customer_phone, total, status, created_at, delivery_date, items FROM orders'
-  const orderBy = req.query.orderBy
-  if (orderBy === 'createdAt:desc' || orderBy === 'created_at:desc') {
-    sql += ' ORDER BY created_at DESC'
-  } else {
-    sql += ' ORDER BY created_at DESC'
-  }
-  const rows = await query(sql)
+app.get('/api/orders', requireStaff, async (_req, res) => {
+  const rows = await query(
+    'SELECT id, customer_name, customer_phone, total, status, created_at, delivery_date, items FROM orders ORDER BY created_at DESC',
+  )
   res.json(rows.map(rowOrder))
 })
 
 app.post('/api/orders', async (req, res) => {
-  const b = req.body
+  const ip = getClientIp(req)
+  const limit = checkRateLimit({ key: `order:${ip}`, limit: 15, windowMs: 10 * 60 * 1000 })
+  if (!limit.ok) {
+    res.setHeader('Retry-After', String(limit.retryAfterSeconds))
+    return res.status(429).json({ error: 'Trop de demandes. Réessayez dans quelques minutes.' })
+  }
+
+  const parsed = orderInputSchema.safeParse(req.body)
+  if (!parsed.success) return validationError(res, parsed.error)
+  const input = parsed.data
+
+  // Prix et total recalculés côté serveur à partir de la base : le client ne les fixe jamais.
+  const cakeIds = [...new Set(input.items.map((item) => item.cakeId))]
+  const placeholders = cakeIds.map(() => '?').join(', ')
+  const cakeRows = await query(
+    `SELECT id, name_fr, price FROM cakes WHERE id IN (${placeholders})`,
+    cakeIds,
+  )
+  const byId = new Map(cakeRows.map((row) => [row.id, row]))
+  const lines = []
+  for (const item of input.items) {
+    const cake = byId.get(item.cakeId)
+    if (!cake) return res.status(400).json({ error: 'Gâteau introuvable', fields: { items: 'Gâteau inconnu' } })
+    lines.push({
+      cakeId: cake.id,
+      name: cake.name_fr,
+      quantity: item.quantity,
+      unitPrice: Number(cake.price),
+      note: item.note,
+    })
+  }
+  const total = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
+
   const id = randomUUID()
-  const createdAt = b.createdAt ? new Date(b.createdAt) : new Date()
-  const deliveryDate = b.deliveryDate ? String(b.deliveryDate).slice(0, 10) : null
   await query(
     `INSERT INTO orders (id, customer_name, customer_phone, total, status, created_at, delivery_date, items)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      id,
-      b.customerName,
-      b.customerPhone,
-      b.total,
-      b.status || 'pending',
-      createdAt,
-      deliveryDate,
-      typeof b.items === 'string' ? b.items : JSON.stringify(b.items),
-    ],
+     VALUES (?, ?, ?, ?, 'pending', NOW(), ?, ?)`,
+    [id, input.customerName, input.customerPhone, total, input.deliveryDate || null, JSON.stringify(lines)],
   )
   const rows = await query('SELECT * FROM orders WHERE id = ?', [id])
   res.status(201).json(rowOrder(rows[0]))
 })
 
 app.patch('/api/orders/:id', requireStaff, async (req, res) => {
-  const { status } = req.body
-  await query('UPDATE orders SET status = ? WHERE id = ?', [status, req.params.id])
-  const rows = await query('SELECT * FROM orders WHERE id = ?', [req.params.id])
-  if (!rows.length) return res.status(404).json({ error: 'Not found' })
+  const id = parseId(req.params.id)
+  if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
+  const parsed = orderStatusSchema.safeParse(req.body)
+  if (!parsed.success) return validationError(res, parsed.error)
+  const result = await query('UPDATE orders SET status = ? WHERE id = ?', [parsed.data.status, id])
+  if (result && typeof result.affectedRows === 'number' && result.affectedRows === 0) {
+    return res.status(404).json({ error: 'Commande introuvable' })
+  }
+  const rows = await query('SELECT * FROM orders WHERE id = ?', [id])
+  if (!rows.length) return res.status(404).json({ error: 'Commande introuvable' })
   res.json(rowOrder(rows[0]))
 })
 
@@ -163,25 +216,22 @@ app.get('/api/inventory_items', requireStaff, async (_req, res) => {
   res.json(rows.map(rowInventory))
 })
 
-/** 404 JSON pour /api (plus lisible qu’une page HTML « Cannot POST… »). */
 app.use((req, res) => {
   if (String(req.originalUrl || req.url || '').startsWith('/api')) {
-    return res.status(404).json({
-      error: 'Route API introuvable',
-      method: req.method,
-      path: req.originalUrl || req.url,
-      hint:
-        req.method === 'POST' && String(req.originalUrl || '').includes('/auth/')
-          ? 'Démarrez l’API Node sur le même port que API_PORT dans .env (npm run server ou npm run dev:full).'
-          : undefined,
-    })
+    return res.status(404).json({ error: 'Route API introuvable' })
   }
   res.status(404).type('txt').send('Not found')
 })
 
 app.use((err, _req, res, _next) => {
-  console.error(err)
-  res.status(500).json({ error: err.message || 'Server error' })
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Requête trop volumineuse' })
+  }
+  if (err instanceof SyntaxError && 'body' in err) {
+    return res.status(400).json({ error: 'JSON invalide' })
+  }
+  console.error('[api] unhandled error:', err?.message || err)
+  res.status(err?.status && err.status < 500 ? err.status : 500).json({ error: 'Erreur serveur' })
 })
 
 app.listen(PORT, () => {

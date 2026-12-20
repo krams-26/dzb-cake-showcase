@@ -11,6 +11,28 @@ export function apiUrl(path: string): string {
 
 const withCredentials: RequestInit = { credentials: 'include' }
 
+export class ApiError extends Error {
+  status: number
+  fields?: Record<string, string>
+
+  constructor(message: string, status: number, fields?: Record<string, string>) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.fields = fields
+  }
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  const text = await res.text()
+  try {
+    const payload = JSON.parse(text) as { error?: string; fields?: Record<string, string> }
+    return new ApiError(payload.error || 'Requête refusée', res.status, payload.fields)
+  } catch {
+    return new ApiError(text || res.statusText || 'Requête refusée', res.status)
+  }
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(apiUrl(path), {
     ...withCredentials,
@@ -20,10 +42,7 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers as Record<string, string>),
     },
   })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(text || res.statusText)
-  }
+  if (!res.ok) throw await toApiError(res)
   if (res.status === 204) {
     return undefined as T
   }
@@ -34,7 +53,21 @@ interface ListOptions {
   orderBy?: Record<string, 'asc' | 'desc'>
 }
 
-/** Accès données via API Node → MySQL `dzb_cake` (npm run server). */
+export interface OrderLineInput {
+  cakeId: string
+  quantity: number
+  note?: string
+}
+
+export interface OrderInput {
+  customerName: string
+  customerPhone: string
+  deliveryDate?: string
+  note?: string
+  items: OrderLineInput[]
+}
+
+/** Accès données via API (Serverless sur Vercel, Express + MySQL en auto-hébergement). */
 export const database = {
   categories: {
     list: (): Promise<Category[]> => fetchJson('/categories'),
@@ -45,7 +78,7 @@ export const database = {
     get: async (id: string): Promise<CakeItem | null> => {
       const res = await fetch(apiUrl(`/cakes/${encodeURIComponent(id)}`), withCredentials)
       if (res.status === 404) return null
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) throw await toApiError(res)
       return res.json() as Promise<CakeItem>
     },
     create: (data: Partial<CakeItem>): Promise<CakeItem> =>
@@ -61,7 +94,7 @@ export const database = {
         method: 'DELETE',
       })
       if (!res.ok && res.status !== 204) {
-        throw new Error(await res.text())
+        throw await toApiError(res)
       }
     },
   },
@@ -72,7 +105,7 @@ export const database = {
         opts?.orderBy?.createdAt === 'desc' ? '?orderBy=createdAt%3Adesc' : ''
       return fetchJson(`/orders${q}`)
     },
-    create: (data: Record<string, unknown>): Promise<OrderRow> =>
+    create: (data: OrderInput): Promise<OrderRow> =>
       fetchJson('/orders', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: Partial<OrderRow>): Promise<OrderRow> =>
       fetchJson(`/orders/${encodeURIComponent(id)}`, {
